@@ -1,0 +1,6 @@
+#define IDR_AGENT_EXE   101
+#define IDR_TRAY_EXE    102
+
+IDR_AGENT_EXE RCDATA "..\\bin\\mc-ha-agent.exe"
+IDR_TRAY_EXE  RCDATA "..\\bin\\mc-ha-tray.exe"
+1 24 "setup.manifest"

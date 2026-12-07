@@ -6,13 +6,14 @@ A lightweight, zero-dependency replacement for HASS.Agent on Windows media/Plex 
 
 Legacy Windows agents like LAB02 Research HASS.Agent are unmaintained, require an MQTT broker, and often run only as user-session tray apps (meaning Home Assistant cannot reboot the machine if it sits at the Windows login screen).
 
-`win-ha-agent` splits the job cleanly into two tiny native C executables:
+`win-ha-agent` splits the job cleanly into two tiny native C executables, packaged into a **single one-click Windows installer** (`win-ha-agent-setup.exe`):
 
 1. **`mc-ha-agent.exe` (Windows Service, `LocalSystem`):** Starts automatically at boot before anyone logs in, exposes a locked-down LAN HTTP API, monitors system health and Plex Media Server, and can cleanly reboot Windows or restart Plex inside the desktop user's session.
 2. **`mc-ha-tray.exe` (Windows Tray Companion):** Runs in the user's taskbar notification area with a live status icon (green/amber/red), hover tooltip, and quick menu to open Home Assistant, view logs, or restart the service/Plex. Closing the tray icon does not stop the background service.
 
 ## Features
 
+- **One-click Windows installer (`win-ha-agent-setup.exe`):** Single self-contained native Windows exe (~370 KB). No PowerShell, no zip extraction, no external dependencies. Auto-detects `homeassistant.local`, sets up the service, firewall rule, config permissions, and tray icon, and registers in Windows Settings -> Apps.
 - **Pure C17, zero external dependencies:** Statically linked native Win32 x64 binaries (~208 KB service, ~142 KB tray).
 - **No MQTT broker needed:** Uses Home Assistant's built-in `rest`, `rest_command`, and `template` integrations via a single YAML package file.
 - **Tight LAN security:**
@@ -34,48 +35,30 @@ Legacy Windows agents like LAB02 Research HASS.Agent are unmaintained, require a
 
 ## Quick Start
 
-### 1. Install on Windows
+### 1. Install on Windows (One-Click)
 
-Download the latest release zip from the **Releases** page (or clone this repo and run `windows\build.bat` with Visual Studio Build Tools installed).
+1. Download **`win-ha-agent-setup.exe`** from the [Releases](https://github.com/bommerts/win-ha-agent/releases/latest) page.
+2. Double-click **`win-ha-agent-setup.exe`** and accept the Windows UAC prompt.
+3. Confirm the auto-detected **Home Assistant IP** (resolved automatically from `homeassistant.local`) and click **Install**.
+4. Click **Copy Home Assistant Command**.
 
-Open an **Administrator PowerShell** in the extracted folder and run:
+That is it on Windows. The installer extracts the service and tray binaries to `C:\Program Files\MC-HA-Agent\`, generates a random 256-bit Bearer token in `C:\ProgramData\MC-HA-Agent\config.ini`, adds the Windows Firewall rule, starts the `MCHAAgent` Windows Service, launches the taskbar tray icon, and verifies the local `/status` endpoint.
 
-```powershell
-.\windows\install.ps1 -HomeAssistantIP 192.168.1.50
-```
+*(Optional scripted install: `windows\install.ps1` is also included for automated/headless deployments.)*
 
-Optional parameters:
-- `-Port 8765` (default: `8765`)
-- `-PlexUser admin` (default: current Windows user)
-- `-PlexExe "C:\Program Files\Plex\Plex Media Server\Plex Media Server.exe"`
-- `-AuthToken "<custom-token>"` (auto-generates a random 256-bit hex token if omitted)
-- `-NoTray` (skip installing the system tray companion)
+### 2. Install on Home Assistant (One Line)
 
-The installer will:
-1. Build binaries if not already present in `windows\bin\`.
-2. Copy binaries to `C:\Program Files\MC-HA-Agent\`.
-3. Create `C:\ProgramData\MC-HA-Agent\config.ini` locked down to `SYSTEM` and `Administrators`.
-4. Add an inbound Windows Firewall rule allowing TCP port `8765` only from your Home Assistant IP.
-5. Install and start the `MCHAAgent` Windows Service (auto-start with failure recovery).
-6. Register and launch the `mc-ha-tray.exe` taskbar icon.
-7. Verify `GET /status` locally and print the generated Bearer token for Home Assistant.
-
-### 2. Install on Home Assistant
-
-In Home Assistant's **Terminal & SSH** add-on (or via SSH), copy the `homeassistant/` folder (or download `install.sh` and `packages/mc_control.yaml`) and run:
+Open Home Assistant's **Terminal & SSH** add-on, paste the command copied from the Windows installer, and press Enter:
 
 ```bash
-bash homeassistant/install.sh --host 192.168.1.100 --token "<TOKEN_FROM_WINDOWS_INSTALLER>"
+curl -fsSL https://raw.githubusercontent.com/bommerts/win-ha-agent/main/homeassistant/install.sh | bash -s -- --host <WINDOWS_IP> --port 8765 --token <TOKEN>
 ```
 
-(You can also run `bash homeassistant/install.sh` with no arguments for interactive prompts.)
-
-The installer will:
-1. Test live HTTP connectivity and authentication against your Windows machine.
-2. Back up `secrets.yaml` and add `mc_agent_authorization`.
-3. Write `/config/packages/mc_control.yaml` with your Windows host IP and port.
-4. Ensure `packages: !include_dir_named packages` is enabled in `configuration.yaml`.
-5. Run `ha core check` to verify the configuration.
+The script automatically:
+1. Tests live HTTP connectivity and authentication against your Windows server.
+2. Backs up `secrets.yaml` and saves `mc_agent_authorization`.
+3. Writes `/config/packages/mc_control.yaml` with your Windows host IP and port.
+4. Runs `ha core check` to validate your configuration.
 
 Then restart Home Assistant Core (`ha core restart` or **Settings -> System -> Restart**).
 
@@ -83,15 +66,12 @@ Then restart Home Assistant Core (`ha core restart` or **Settings -> System -> R
 
 ## Uninstalling
 
-**Windows (Administrator PowerShell):**
-```powershell
-.\windows\uninstall.ps1
-# Add -PurgeData to also delete C:\ProgramData\MC-HA-Agent (config and logs)
-```
+**Windows:**
+- Open **Settings -> Apps -> Installed apps -> MC Home Assistant Agent -> Uninstall** (or double-click `win-ha-agent-setup.exe` and click **Uninstall**).
 
 **Home Assistant:**
 ```bash
-bash homeassistant/uninstall.sh
+curl -fsSL https://raw.githubusercontent.com/bommerts/win-ha-agent/main/homeassistant/uninstall.sh | bash
 ```
 
 ---
@@ -114,7 +94,12 @@ Requires Visual Studio (or Build Tools for Visual Studio) with the C/C++ x64 wor
 windows\build.bat
 ```
 
-Outputs statically linked binaries to `windows\bin\mc-ha-agent.exe` and `windows\bin\mc-ha-tray.exe`, compiled with `/TC /std:c17 /MT /O2 /W4 /WX`.
+Outputs statically linked binaries to `windows\bin\`:
+- `win-ha-agent-setup.exe` (one-click GUI installer with embedded binaries)
+- `mc-ha-agent.exe` (Windows Service)
+- `mc-ha-tray.exe` (Windows system tray companion)
+
+All three compile cleanly in pure C17 with `/TC /std:c17 /MT /O2 /W4 /WX`.
 
 ## License
 
