@@ -1,0 +1,25 @@
+name: Build Windows Binaries
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build pure C17 binaries with MSVC
+        shell: cmd
+        run: windows\build.bat
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: win-ha-agent-windows-x64
+          path: |
+            windows/bin/mc-ha-agent.exe
+            windows/bin/mc-ha-tray.exe

@@ -1,0 +1,89 @@
+# Home Assistant package for win-ha-agent (Windows Media Center / Plex Server).
+# Install with homeassistant/install.sh, or replace __WINDOWS_HOST__ and __PORT__
+# and add `mc_agent_authorization: "Bearer <token>"` to secrets.yaml.
+
+rest:
+  - resource: "http://__WINDOWS_HOST__:__PORT__/status"
+    scan_interval: 60
+    timeout: 5
+    headers:
+      Authorization: !secret mc_agent_authorization
+    binary_sensor:
+      - name: "Media Center Online"
+        unique_id: mc_agent_online
+        device_class: connectivity
+        value_template: "{{ value_json.status == 'online' }}"
+
+      - name: "Media Center Plex Running"
+        unique_id: mc_agent_plex_running
+        device_class: running
+        value_template: "{{ value_json.plex_running }}"
+
+    sensor:
+      - name: "Media Center Last Boot"
+        unique_id: mc_agent_last_boot
+        device_class: timestamp
+        icon: mdi:clock-start
+        value_template: "{{ value_json.boot_time }}"
+
+      - name: "Media Center Uptime"
+        unique_id: mc_agent_uptime
+        device_class: duration
+        unit_of_measurement: "s"
+        state_class: measurement
+        icon: mdi:timer-outline
+        value_template: "{{ value_json.uptime_seconds }}"
+
+      - name: "Media Center CPU Load"
+        unique_id: mc_agent_cpu_load
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:cpu-64-bit
+        value_template: "{{ value_json.cpu_percent | float(0) | round(1) }}"
+
+      - name: "Media Center Memory Usage"
+        unique_id: mc_agent_memory_usage
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:memory
+        value_template: "{{ value_json.memory_percent | float(0) | round(1) }}"
+        json_attributes:
+          - memory_used_gb
+          - memory_total_gb
+
+rest_command:
+  mc_reboot:
+    url: "http://__WINDOWS_HOST__:__PORT__/reboot"
+    method: POST
+    timeout: 10
+    headers:
+      Authorization: !secret mc_agent_authorization
+
+  mc_restart_plex:
+    url: "http://__WINDOWS_HOST__:__PORT__/restart-plex"
+    method: POST
+    timeout: 20
+    headers:
+      Authorization: !secret mc_agent_authorization
+
+template:
+  - button:
+      - name: "Restart Media Center"
+        unique_id: mc_agent_restart_button
+        device_class: restart
+        icon: mdi:restart
+        availability: "{{ is_state('binary_sensor.media_center_online', 'on') }}"
+        press:
+          - action: rest_command.mc_reboot
+
+      - name: "Restart Plex"
+        unique_id: mc_agent_restart_plex_button
+        device_class: restart
+        icon: mdi:plex
+        availability: "{{ is_state('binary_sensor.media_center_online', 'on') }}"
+        press:
+          - action: rest_command.mc_restart_plex
+          - delay: "00:00:02"
+          - action: homeassistant.update_entity
+            target:
+              entity_id: binary_sensor.media_center_plex_running

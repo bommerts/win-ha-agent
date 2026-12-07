@@ -1,0 +1,10 @@
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.zip
+windows/bin/
+config.ini
+agent.log
+agent.log.1
+.vs/

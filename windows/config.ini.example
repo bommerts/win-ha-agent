@@ -1,0 +1,23 @@
+# MC Home Assistant Agent configuration
+# Placed at: C:\ProgramData\MC-HA-Agent\config.ini
+# Restrict file permissions to SYSTEM and Administrators only.
+
+# Interface and port to listen on
+bind_ip=0.0.0.0
+port=8765
+
+# Only allow requests from Home Assistant's IP (127.0.0.1 is always allowed)
+allowed_ip=192.168.1.50
+
+# Random shared secret (at least 16 characters; install.ps1 generates 64 hex chars)
+auth_token=REPLACE_WITH_RANDOM_HEX_TOKEN
+
+# Plex Media Server executable and the Windows user session that owns Plex
+plex_exe=C:\Program Files\Plex\Plex Media Server\Plex Media Server.exe
+plex_user=admin
+
+# Delay in seconds before forced Windows reboot (0-60)
+reboot_delay_sec=3
+
+# Log rotation threshold in bytes (rotates to agent.log.1; max 2 files on disk)
+log_max_bytes=262144
